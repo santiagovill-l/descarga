@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Descarga</title>
+<style>
+  :root {
+    --text: #1d1d1f;
+    --muted: #86868b;
+    --line: #e5e5ea;
+    --fill: #f5f5f7;
+    --fill-2: #ebebf0;
+    --blue: #0071e3;
+    --blue-h: #0077ed;
+    --green: #34c759;
+    --red: #ff3b30;
+    --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #fff; }
+  body {
+    font-family: var(--font); color: var(--text);
+    -webkit-font-smoothing: antialiased; font-size: 14px;
+    user-select: none; cursor: default; overflow-y: auto;
+  }
+  .wrap {
+    min-height: 100%; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; padding: 48px 24px;
+    transition: padding .4s ease;
+  }
+  .wrap.has-jobs { justify-content: flex-start; padding-top: 64px; }
+  main { width: 100%; max-width: 520px; }
+
+  header { text-align: center; margin-bottom: 32px; }
+  .logo {
+    width: 52px; height: 52px; border-radius: 14px; margin: 0 auto 18px;
+    background: linear-gradient(180deg, #2997ff, #0071e3);
+    display: grid; place-items: center;
+    box-shadow: 0 6px 18px rgba(0,113,227,.25);
+  }
+  h1 { font-size: 34px; font-weight: 600; letter-spacing: -.022em; }
+  .sub { color: var(--muted); font-size: 15px; margin-top: 6px; letter-spacing: -.01em; }
+
+  .field {
+    display: flex; align-items: center; gap: 10px;
+    background: var(--fill); border-radius: 14px; padding: 0 14px;
+    height: 52px; border: 1px solid transparent;
+    transition: background .2s, border-color .2s, box-shadow .2s;
+  }
+  .field:focus-within { background: #fff; border-color: var(--blue); box-shadow: 0 0 0 4px rgba(0,113,227,.12); }
+  .field svg { flex: none; color: var(--muted); }
+  .field input {
+    flex: 1; border: 0; outline: 0; background: transparent;
+    font: inherit; font-size: 16px; color: var(--text); user-select: text;
+  }
+  .field input::placeholder { color: #a1a1a6; }
+  .clear {
+    border: 0; background: #c7c7cc; color: #fff; width: 18px; height: 18px;
+    border-radius: 50%; display: none; place-items: center; cursor: pointer; flex: none;
+  }
+  .field.filled .clear { display: grid; }
+
+  .label { font-size: 12px; font-weight: 500; color: var(--muted); margin: 22px 0 8px 4px; letter-spacing: .01em; }
+
+  .seg {
+    position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
+    background: var(--fill-2); border-radius: 10px; padding: 3px;
+  }
+  .seg .thumb {
+    position: absolute; top: 3px; bottom: 3px; left: 3px; border-radius: 8px; background: #fff;
+    box-shadow: 0 1px 3px rgba(0,0,0,.10), 0 1px 1px rgba(0,0,0,.04);
+    transition: transform .28s cubic-bezier(.3,.7,.2,1), width .28s cubic-bezier(.3,.7,.2,1);
+  }
+  .seg button {
+    position: relative; z-index: 1; border: 0; background: none; font: inherit;
+    font-size: 13px; font-weight: 500; color: var(--text); height: 30px; cursor: pointer;
+    border-radius: 8px; transition: opacity .2s;
+  }
+  .seg button small { color: var(--muted); font-weight: 400; margin-left: 3px; font-size: 11px; }
+  .seg button:not(.on):hover { opacity: .6; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    border: 1px solid var(--line); background: #fff; font: inherit; font-size: 13px;
+    padding: 6px 13px; border-radius: 999px; cursor: pointer; color: var(--text);
+    transition: all .18s;
+  }
+  .chip:hover { border-color: #c7c7cc; }
+  .chip.on { background: var(--text); color: #fff; border-color: var(--text); }
+  .lossless { font-size: 13px; color: var(--muted); padding: 7px 4px; }
+
+  .folder {
+    display: flex; align-items: center; gap: 10px; margin-top: 22px;
+    padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line);
+  }
+  .folder .path { flex: 1; min-width: 0; }
+  .folder .path b { display: block; font-size: 12px; font-weight: 500; color: var(--muted); }
+  .folder .path span { display: block; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; direction: rtl; text-align: left; }
+  .link { border: 0; background: none; color: var(--blue); font: inherit; font-size: 13px; cursor: pointer; padding: 4px; }
+  .link:hover { text-decoration: underline; }
+
+  .primary {
+    width: 100%; height: 50px; margin-top: 24px; border: 0; border-radius: 14px;
+    background: var(--blue); color: #fff; font: inherit; font-size: 16px; font-weight: 500;
+    cursor: pointer; transition: background .2s, transform .1s, opacity .2s; letter-spacing: -.01em;
+  }
+  .primary:hover { background: var(--blue-h); }
+  .primary:active { transform: scale(.985); }
+  .primary:disabled { opacity: .35; cursor: default; transform: none; }
+
+  .notice {
+    display: none; margin-bottom: 20px; padding: 14px 16px; border-radius: 12px;
+    background: #fff8e6; color: #7a5300; font-size: 13px; line-height: 1.45;
+  }
+  .notice.show { display: block; }
+  .notice .acts { margin-top: 8px; display: flex; gap: 14px; }
+  .notice .link { padding: 0; }
+
+  #jobs { margin-top: 36px; display: flex; flex-direction: column; gap: 10px; }
+  .job {
+    padding: 14px 16px; border-radius: 14px; background: var(--fill);
+    animation: rise .35s cubic-bezier(.3,.7,.2,1);
+  }
+  @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+  .job .top { display: flex; align-items: center; gap: 10px; }
+  .badge {
+    flex: none; font-size: 10px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase;
+    padding: 3px 7px; border-radius: 6px; background: #fff; color: var(--muted);
+  }
+  .job .name { flex: 1; min-width: 0; font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .job .act { flex: none; }
+  .bar { height: 4px; background: var(--fill-2); border-radius: 4px; margin-top: 12px; overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--blue); border-radius: 4px; transition: width .3s ease; }
+  .job.indet .bar i { width: 30% !important; animation: slide 1.1s ease-in-out infinite; }
+  @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+  .job.done .bar i { background: var(--green); width: 100% !important; }
+  .job.err .bar i { background: var(--red); width: 100% !important; }
+  .job .meta { margin-top: 8px; font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; gap: 12px; }
+  .job.err .meta { color: var(--red); }
+  .job .meta span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .icon-btn {
+    border: 0; background: #d1d1d6; color: #fff; width: 20px; height: 20px; border-radius: 50%;
+    display: grid; place-items: center; cursor: pointer; transition: background .2s;
+  }
+  .icon-btn:hover { background: #aeaeb2; }
+
+  .toast {
+    position: fixed; bottom: 24px; left: 50%; transform: translate(-50%, 20px); opacity: 0;
+    background: rgba(29,29,31,.92); color: #fff; padding: 10px 16px; border-radius: 12px;
+    font-size: 13px; transition: all .3s; pointer-events: none; max-width: 80%;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .foot { text-align: center; margin-top: 28px; }
+  .foot .link { color: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="wrap" id="wrap">
+<main>
+  <header>
+    <div class="logo">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12M6 11l6 6 6-6M5 20h14"/></svg>
+    </div>
+    <h1>Descarga</h1>
+    <p class="sub">Pega un enlace, elige el formato y listo.</p>
+  </header>
+
+  <div class="notice" id="notice">
+    <div id="noticeText"></div>
+    <div class="acts">
+      <button class="link" id="installBtn">Instalar con winget</button>
+      <button class="link" id="retryBtn">Reintentar</button>
+    </div>
+  </div>
+
+  <div class="field" id="field">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+    <input id="url" type="text" placeholder="https://youtube.com/watch?v=…" spellcheck="false" autocomplete="off" autofocus>
+    <button class="clear" id="clear" title="Borrar"><svg width="8" height="8" viewBox="0 0 10 10" stroke="#fff" stroke-width="1.8" stroke-linecap="round"><path d="M2 2l6 6M8 2l-6 6"/></svg></button>
+  </div>
+
+  <div class="label">Formato</div>
+  <div class="seg" id="formats">
+    <div class="thumb"></div>
+    <button data-v="mp4">MP4<small>video</small></button>
+    <button data-v="webm">WEBM</button>
+    <button data-v="mp3">MP3<small>audio</small></button>
+    <button data-v="m4a">M4A</button>
+    <button data-v="wav">WAV</button>
+  </div>
+
+  <div class="label">Calidad</div>
+  <div class="chips" id="qualities"></div>
+
+  <div class="folder">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="#0071e3"><path d="M3 6.5A2.5 2.5 0 0 1 5.5 4h3.6c.6 0 1.2.2 1.6.6L12 6h6.5A2.5 2.5 0 0 1 21 8.5v9a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/></svg>
+    <div class="path"><b>Guardar en</b><span id="folder">—</span></div>
+    <button class="link" id="openFolder">Abrir</button>
+    <button class="link" id="pick">Cambiar…</button>
+  </div>
+
+  <button class="primary" id="go" disabled>Descargar</button>
+
+  <div id="jobs"></div>
+
+  <div class="foot"><button class="link" id="updateBtn">Actualizar yt-dlp</button></div>
+</main>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const send = o => window.ipc.postMessage(JSON.stringify(o));
+
+const QUALITIES = {
+  video: [["best","Máxima"],["2160","4K"],["1440","1440p"],["1080","1080p"],["720","720p"],["480","480p"],["360","360p"]],
+  audio: [["best","Máxima"],["320","320 kbps"],["256","256 kbps"],["192","192 kbps"],["128","128 kbps"]],
+};
+const isVideo = f => f === "mp4" || f === "webm";
+
+const state = { format: "mp4", quality: "best", folder: "", ready: false, ffmpeg: true };
+let nextId = Date.now();
+
+/* ---------- Formato (control segmentado) ---------- */
+function setFormat(f, save = true) {
+  const prevVideo = isVideo(state.format);
+  state.format = f;
+  const btns = [...document.querySelectorAll("#formats button")];
+  const i = btns.findIndex(b => b.dataset.v === f);
+  btns.forEach(b => b.classList.toggle("on", b.dataset.v === f));
+  const thumb = $("#formats .thumb");
+  const b = btns[i];
+  thumb.style.width = b.offsetWidth + "px";
+  thumb.style.transform = `translateX(${b.offsetLeft - 3}px)`;
+  if (prevVideo !== isVideo(f)) state.quality = "best";
+  renderQualities();
+  if (save) send({ cmd: "prefs", format: state.format, quality: state.quality });
+}
+document.querySelectorAll("#formats button").forEach(b => b.onclick = () => setFormat(b.dataset.v));
+window.addEventListener("resize", () => setFormat(state.format, false));
+
+function renderQualities() {
+  const box = $("#qualities");
+  box.innerHTML = "";
+  if (state.format === "wav") {
+    box.innerHTML = '<div class="lossless">Sin pérdida · calidad original</div>';
+    return;
+  }
+  const list = QUALITIES[isVideo(state.format) ? "video" : "audio"];
+  if (!list.some(([v]) => v === state.quality)) state.quality = "best";
+  for (const [v, label] of list) {
+    const c = document.createElement("button");
+    c.className = "chip" + (v === state.quality ? " on" : "");
+    c.textContent = label;
+    c.onclick = () => {
+      state.quality = v; renderQualities();
+      send({ cmd: "prefs", format: state.format, quality: state.quality });
+    };
+    box.appendChild(c);
+  }
+}
+
+/* ---------- URL ---------- */
+const url = $("#url");
+function onUrl() {
+  $("#field").classList.toggle("filled", url.value.length > 0);
+  $("#go").disabled = !state.ready || !/^\s*https?:\/\/\S+/i.test(url.value);
+}
+url.addEventListener("input", onUrl);
+url.addEventListener("keydown", e => { if (e.key === "Enter" && !$("#go").disabled) download(); });
+$("#clear").onclick = () => { url.value = ""; onUrl(); url.focus(); };
+
+/* ---------- Carpeta ---------- */
+$("#pick").onclick = () => send({ cmd: "pick_folder", folder: state.folder });
+$("#openFolder").onclick = () => send({ cmd: "reveal", path: state.folder });
+function setFolder(f) { state.folder = f; $("#folder").textContent = "‎" + f + "‎"; $("#folder").title = f; }
+
+/* ---------- Descargas ---------- */
+const jobs = {};
+const fmtLabel = (f, q) => f === "wav" ? "WAV" : `${f.toUpperCase()} · ${q === "best" ? "Máx" : (isVideo(f) ? (q === "2160" ? "4K" : q + "p") : q + "k")}`;
+
+function download() {
+  const id = nextId++;
+  const link = url.value.trim();
+  const el = document.createElement("div");
+  el.className = "job indet";
+  el.innerHTML = `
+    <div class="top">
+      <span class="badge"></span>
+      <span class="name"></span>
+      <span class="act"><button class="icon-btn" title="Cancelar"><svg width="8" height="8" viewBox="0 0 10 10" stroke="#fff" stroke-width="1.8" stroke-linecap="round"><path d="M2 2l6 6M8 2l-6 6"/></svg></button></span>
+    </div>
+    <div class="bar"><i></i></div>
+    <div class="meta"><span class="l">Preparando…</span><span class="r"></span></div>`;
+  el.querySelector(".badge").textContent = fmtLabel(state.format, state.quality);
+  el.querySelector(".name").textContent = link;
+  el.querySelector(".icon-btn").onclick = () => send({ cmd: "cancel", id });
+  $("#jobs").prepend(el);
+  jobs[id] = el;
+  $("#wrap").classList.add("has-jobs");
+  send({ cmd: "download", id, url: link, format: state.format, quality: state.quality, folder: state.folder });
+  url.value = ""; onUrl(); url.focus();
+}
+$("#go").onclick = download;
+
+function meta(el, l, r = "") { el.querySelector(".l").textContent = l; el.querySelector(".r").textContent = r; }
+function finish(el, cls, html) { el.classList.remove("indet"); el.classList.add(cls); el.querySelector(".act").innerHTML = html; }
+
+/* ---------- Mensajes desde Rust ---------- */
+window.onRust = m => {
+  const el = jobs[m.id];
+  switch (m.type) {
+    case "init": {
+      state.ready = m.ytdlp; state.ffmpeg = m.ffmpeg;
+      setFolder(m.folder);
+      state.quality = m.quality;
+      setFormat(m.format, false);
+      const n = $("#notice");
+      if (!m.ytdlp) {
+        $("#noticeText").innerHTML = "<b>Falta yt-dlp.</b> Instálalo (incluye ffmpeg) y pulsa Reintentar.";
+        n.classList.add("show");
+      } else if (!m.ffmpeg) {
+        $("#noticeText").innerHTML = "<b>Falta ffmpeg.</b> Sin él no se pueden unir video+audio ni convertir a MP3/WAV.";
+        n.classList.add("show");
+      } else n.classList.remove("show");
+      onUrl();
+      break;
+    }
+    case "folder": setFolder(m.folder); break;
+    case "title": if (el) el.querySelector(".name").textContent = m.title; break;
+    case "progress":
+      if (!el) break;
+      if (m.percent == null) break;
+      el.classList.remove("indet");
+      el.querySelector(".bar i").style.width = m.percent + "%";
+      if (m.percent >= 100) { el.classList.add("indet"); meta(el, "Procesando…"); }
+      else meta(el, `${m.percent.toFixed(1)}%  ·  ${m.speed}`, m.eta && m.eta !== "Unknown" ? `${m.eta} restante` : "");
+      break;
+    case "processing": if (el) { el.classList.add("indet"); meta(el, "Procesando…"); } break;
+    case "done":
+      if (!el) break;
+      finish(el, "done", `<button class="link">Mostrar</button>`);
+      el.querySelector(".act .link").onclick = () => send({ cmd: "reveal", path: m.file || state.folder });
+      meta(el, "Completado", m.file ? m.file.split(/[\\/]/).pop() : "");
+      break;
+    case "error":
+      if (!el) break;
+      finish(el, "err", "");
+      meta(el, m.message);
+      el.querySelector(".meta .l").title = m.message;
+      break;
+    case "cancelled":
+      if (!el) break;
+      finish(el, "err", "");
+      meta(el, "Cancelado");
+      break;
+    case "toast": toast(m.message); break;
+  }
+};
+
+function toast(t) {
+  const el = $("#toast"); el.textContent = t; el.classList.add("show");
+  clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove("show"), 3200);
+}
+
+$("#installBtn").onclick = () => send({ cmd: "install" });
+$("#retryBtn").onclick = () => send({ cmd: "init" });
+$("#updateBtn").onclick = () => { toast("Buscando actualizaciones…"); send({ cmd: "update" }); };
+
+renderQualities();
+send({ cmd: "init" });
+</script>
+</body>
+</html>
