@@ -21,14 +21,15 @@ jobs:
           rustup toolchain install stable --profile minimal
           cargo +stable build --release --locked --target x86_64-pc-windows-msvc
           mkdir dist
-          cp target/x86_64-pc-windows-msvc/release/downloader.exe dist/downloader-windows-x64.exe
-          cd dist && sha256sum downloader-windows-x64.exe > SHA256SUMS.txt
+          cd dist
+          7z a downloader-windows-x64.zip ../target/x86_64-pc-windows-msvc/release/downloader.exe
+          sha256sum downloader-windows-x64.zip > SHA256SUMS.txt
 
       # Falla si la app se cierra al arrancar.
       - name: Probar arranque
         shell: pwsh
         run: |
-          $p = Start-Process dist/downloader-windows-x64.exe -PassThru
+          $p = Start-Process target/x86_64-pc-windows-msvc/release/downloader.exe -PassThru
           Start-Sleep 8
           $p.Refresh()
           if ($p.HasExited) { throw "La app se cerró al arrancar (código $($p.ExitCode))" }

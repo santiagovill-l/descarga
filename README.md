@@ -12,7 +12,7 @@ Descargador de video y audio minimalista para Windows, escrito en Rust sobre [yt
 
 ## Instalar
 
-Descarga `downloader-windows-x64.exe` desde [Releases](../../releases/latest) y ábrelo; no necesita instalador.
+Descarga `downloader-windows-x64.zip` desde [Releases](../../releases/latest), descomprímelo y abre `downloader.exe`. No necesita instalador; mantén juntos los archivos del zip.
 
 ## Requisitos
 
