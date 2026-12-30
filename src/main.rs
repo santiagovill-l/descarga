@@ -1,10 +1,13 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod tools;
+
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use tao::{
@@ -119,7 +122,7 @@ fn search_dir(dir: &Path, file: &str, depth: u32) -> Option<PathBuf> {
     subdirs.into_iter().find_map(|d| search_dir(&d, file, depth - 1))
 }
 
-fn hidden(cmd: &mut Command) -> &mut Command {
+pub fn hidden(cmd: &mut Command) -> &mut Command {
     #[cfg(windows)]
     cmd.creation_flags(CREATE_NO_WINDOW);
     cmd
@@ -164,7 +167,7 @@ fn send(proxy: &Proxy, v: Value) {
     let _ = proxy.send_event(v);
 }
 
-fn status(proxy: &Proxy, cfg: &Value) {
+fn status(proxy: &Proxy, cfg: &Value, installing: bool) {
     send(proxy, json!({
         "type": "init",
         "folder": cfg["folder"].as_str().map(String::from).unwrap_or_else(default_folder),
@@ -172,7 +175,68 @@ fn status(proxy: &Proxy, cfg: &Value) {
         "quality": cfg["quality"].as_str().unwrap_or("best"),
         "ytdlp": find_tool("yt-dlp").is_some(),
         "ffmpeg": find_tool("ffmpeg").is_some(),
+        "installing": installing,
     }));
+}
+
+/// Informa del estado y, si falta alguna herramienta, la instala.
+fn prepare(proxy: &Proxy, cfg: &Mutex<Value>) {
+    static BUSY: AtomicBool = AtomicBool::new(false);
+    let current = || cfg.lock().unwrap().clone();
+    let missing: Vec<_> = tools::TOOLS.iter()
+        .filter(|t| t.files.iter().any(|f| find_tool(f).is_none()))
+        .collect();
+    if missing.is_empty() || !cfg!(windows) {
+        status(proxy, &current(), false);
+        return;
+    }
+    if BUSY.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    status(proxy, &current(), true);
+    let bin = app_dir(dirs::data_local_dir()).join("bin");
+    tools::clean(&bin);
+    let result = missing.iter().enumerate().try_for_each(|(i, t)| {
+        let report = |percent: f64| send(proxy, json!({
+            "type":"install","name":t.name,"step":i + 1,"steps":missing.len(),"percent":percent,
+        }));
+        report(0.0);
+        tools::install(t, &bin, &report)
+    });
+    BUSY.store(false, Ordering::SeqCst);
+    status(proxy, &current(), false);
+    if let Err(message) = result {
+        send(proxy, json!({"type":"install_error","message":message}));
+    }
+}
+
+/// La ventana usa WebView2. Windows 11 lo incluye; en Windows 10 puede faltar.
+#[cfg(windows)]
+fn ensure_webview() -> bool {
+    use rfd::{MessageButtons, MessageDialog, MessageDialogResult, MessageLevel};
+    if wry::webview_version().is_ok() {
+        return true;
+    }
+    let dialog = |level, text: &str, buttons| MessageDialog::new()
+        .set_level(level).set_title("Downloader").set_description(text).set_buttons(buttons).show();
+    let answer = dialog(
+        MessageLevel::Info,
+        "Falta Microsoft Edge WebView2, necesario para mostrar la ventana.\n\n¿Descargarlo e instalarlo ahora? Puede tardar unos minutos.",
+        MessageButtons::OkCancel,
+    );
+    if answer != MessageDialogResult::Ok {
+        return false;
+    }
+    let setup = app_dir(dirs::data_local_dir()).join("MicrosoftEdgeWebview2Setup.exe");
+    let result = tools::fetch("https://go.microsoft.com/fwlink/p/?LinkId=2124703", &setup, &|_| {})
+        .and_then(|_| Command::new(&setup).args(["/silent", "/install"]).status().map_err(|e| e.to_string()));
+    let _ = std::fs::remove_file(&setup);
+    if wry::webview_version().is_ok() {
+        return true;
+    }
+    let detail = result.err().unwrap_or_else(|| "El instalador no terminó correctamente.".into());
+    dialog(MessageLevel::Error, &format!("No se pudo instalar WebView2.\n\n{detail}"), MessageButtons::Ok);
+    false
 }
 
 fn start_download(proxy: Proxy, jobs: Arc<Mutex<Jobs>>, id: u64, url: String, format: String, quality: String, folder: String) {
@@ -279,6 +343,11 @@ fn kill_tree(pid: u32) {
 }
 
 fn main() -> wry::Result<()> {
+    #[cfg(windows)]
+    if !ensure_webview() {
+        return Ok(());
+    }
+
     let event_loop = EventLoopBuilder::<Value>::with_user_event().build();
     let proxy = event_loop.create_proxy();
 
@@ -302,7 +371,7 @@ fn main() -> wry::Result<()> {
         match msg["cmd"].as_str().unwrap_or("") {
             "init" => {
                 let cfg = ipc_cfg.clone();
-                thread::spawn(move || status(&p, &cfg.lock().unwrap().clone()));
+                thread::spawn(move || prepare(&p, &cfg));
             }
             "prefs" => {
                 let mut cfg = ipc_cfg.lock().unwrap();
@@ -348,14 +417,6 @@ fn main() -> wry::Result<()> {
                     }
                 }
             }
-            "install" => {
-                #[cfg(windows)]
-                {
-                    let _ = Command::new("cmd")
-                        .raw_arg("/c start \"Instalar yt-dlp\" cmd /k \"winget install -e --id yt-dlp.yt-dlp && echo. && echo Listo. Vuelve a Downloader y pulsa Reintentar.\"")
-                        .spawn();
-                }
-            }
             "update" => {
                 thread::spawn(move || {
                     if let Some(y) = find_tool("yt-dlp") {
@@ -386,6 +447,10 @@ fn main() -> wry::Result<()> {
             Event::WindowEvent { event: WindowEvent::CloseRequested, .. } => {
                 for pid in jobs.lock().unwrap().pids.values() {
                     kill_tree(*pid);
+                }
+                let installer = tools::CHILD.load(Ordering::SeqCst);
+                if installer != 0 {
+                    kill_tree(installer);
                 }
                 *control_flow = ControlFlow::Exit;
             }

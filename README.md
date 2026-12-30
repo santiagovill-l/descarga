@@ -12,21 +12,14 @@ Descargador de video y audio minimalista para Windows, escrito en Rust sobre [yt
 
 ## Instalar
 
-Descarga `downloader-windows-x64.zip` desde [Releases](../../releases/latest), descomprímelo y abre `downloader.exe`. No necesita instalador; mantén juntos los archivos del zip.
+1. Descarga [`Downloader.exe`](../../releases/latest/download/Downloader.exe).
+2. Ábrelo.
 
-## Requisitos
+La primera vez baja lo que falte (yt-dlp, ffmpeg y Deno, unos 280 MB) de sus releases oficiales, comprueba su SHA-256 y lo guarda en `%LOCALAPPDATA%\Downloader\bin`. No necesita permisos de administrador. Si ya tienes esas herramientas junto al `.exe`, en `PATH` o instaladas con winget o scoop, usa las tuyas.
 
-- Windows 10/11 (WebView2 viene incluido en Windows 11).
-- yt-dlp y ffmpeg:
+Requiere Windows 10 (1803) o posterior de 64 bits. Si falta WebView2, la app ofrece instalarlo.
 
-```powershell
-winget install -e --id yt-dlp.yt-dlp
-winget install -e --id Gyan.FFmpeg
-```
-
-- Opcional, para todas las calidades de YouTube: `winget install -e --id DenoLand.Deno`
-
-La app busca estas herramientas junto al `.exe`, en `PATH` y en las carpetas de winget y scoop.
+> El ejecutable no está firmado digitalmente, así que SmartScreen puede mostrar un aviso la primera vez.
 
 ## Compilar
 
@@ -45,4 +38,5 @@ Sube el número de `version` en `Cargo.toml` y lleva el cambio a `main`. GitHub 
 ## Estructura
 
 - `src/main.rs`: ventana, comunicación con la interfaz y ejecución de yt-dlp.
+- `src/tools.rs`: instalación automática de yt-dlp, ffmpeg y Deno.
 - `src/ui.html`: interfaz (HTML/CSS/JS), embebida en el binario.

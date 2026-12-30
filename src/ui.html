@@ -115,6 +115,10 @@
   .notice.show { display: block; }
   .notice .acts { margin-top: 8px; display: flex; gap: 14px; }
   .notice .link { padding: 0; }
+  .notice .bar { display: none; }
+  .notice.busy { background: var(--fill); color: var(--text); }
+  .notice.busy .bar { display: block; }
+  .notice.busy .acts { display: none; }
 
   #jobs { margin-top: 36px; display: flex; flex-direction: column; gap: 10px; }
   .job {
@@ -167,8 +171,8 @@
 
   <div class="notice" id="notice">
     <div id="noticeText"></div>
+    <div class="bar"><i id="noticeBar"></i></div>
     <div class="acts">
-      <button class="link" id="installBtn">Instalar con winget</button>
       <button class="link" id="retryBtn">Reintentar</button>
     </div>
   </div>
@@ -311,21 +315,34 @@ window.onRust = m => {
   const el = jobs[m.id];
   switch (m.type) {
     case "init": {
-      state.ready = m.ytdlp; state.ffmpeg = m.ffmpeg;
+      state.ready = m.ytdlp && !m.installing; state.ffmpeg = m.ffmpeg;
       setFolder(m.folder);
       state.quality = m.quality;
       setFormat(m.format, false);
       const n = $("#notice");
-      if (!m.ytdlp) {
-        $("#noticeText").innerHTML = "<b>Falta yt-dlp.</b> Instálalo (incluye ffmpeg) y pulsa Reintentar.";
+      n.classList.toggle("busy", m.installing);
+      if (m.installing) {
+        $("#noticeText").innerHTML = "<b>Preparando Downloader…</b> Solo ocurre la primera vez.";
+        $("#noticeBar").style.width = "0";
+        n.classList.add("show");
+      } else if (!m.ytdlp) {
+        $("#noticeText").innerHTML = "<b>Falta yt-dlp.</b> Pulsa Reintentar para instalarlo.";
         n.classList.add("show");
       } else if (!m.ffmpeg) {
-        $("#noticeText").innerHTML = "<b>Falta ffmpeg.</b> Sin él no se pueden unir video+audio ni convertir a MP3/WAV.";
+        $("#noticeText").innerHTML = "<b>Falta ffmpeg.</b> Sin él no se pueden unir video+audio ni convertir a MP3/WAV. Pulsa Reintentar para instalarlo.";
         n.classList.add("show");
       } else n.classList.remove("show");
       onUrl();
       break;
     }
+    case "install":
+      $("#noticeText").innerHTML = `<b>Preparando Downloader…</b> Solo ocurre la primera vez.<br>${m.percent >= 100 ? "Instalando" : "Descargando"} ${m.name} (${m.step} de ${m.steps}) · ${Math.floor(m.percent)}%`;
+      $("#noticeBar").style.width = m.percent + "%";
+      break;
+    case "install_error":
+      $("#noticeText").textContent = "No se pudo completar la instalación. " + m.message;
+      $("#notice").classList.add("show");
+      break;
     case "folder": setFolder(m.folder); break;
     case "title": if (el) el.querySelector(".name").textContent = m.title; break;
     case "progress":
@@ -363,7 +380,6 @@ function toast(t) {
   clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove("show"), 3200);
 }
 
-$("#installBtn").onclick = () => send({ cmd: "install" });
 $("#retryBtn").onclick = () => send({ cmd: "init" });
 $("#updateBtn").onclick = () => { toast("Buscando actualizaciones…"); send({ cmd: "update" }); };
 
