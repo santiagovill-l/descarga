@@ -1,0 +1,65 @@
+name: Release
+
+on:
+  push:
+    branches: ["**"]
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compilar
+        shell: bash
+        env:
+          RUSTFLAGS: -C target-feature=+crt-static
+        run: |
+          rustup toolchain install stable --profile minimal
+          cargo +stable build --release --locked --target x86_64-pc-windows-msvc
+          mkdir dist
+          cp target/x86_64-pc-windows-msvc/release/downloader.exe dist/downloader-windows-x64.exe
+          cd dist && sha256sum downloader-windows-x64.exe > SHA256SUMS.txt
+
+      # Falla si la app se cierra al arrancar.
+      - name: Probar arranque
+        shell: pwsh
+        run: |
+          $p = Start-Process dist/downloader-windows-x64.exe -PassThru
+          Start-Sleep 8
+          $p.Refresh()
+          if ($p.HasExited) { throw "La app se cerró al arrancar (código $($p.ExitCode))" }
+          Write-Host "Ventana: '$($p.MainWindowTitle)'"
+          Stop-Process -Id $p.Id
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: downloader-windows-x64
+          path: dist/
+
+  # Publica solo desde main y solo si la versión de Cargo.toml aún no tiene release.
+  publicar:
+    if: github.ref == 'refs/heads/main'
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: downloader-windows-x64
+          path: dist
+      - name: Publicar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
+          if gh release list --limit 1000 --json tagName --jq '.[].tagName' | grep -Fxq "$tag"; then
+            echo "$tag ya está publicada"
+            exit 0
+          fi
+          gh release create "$tag" dist/* --target "$GITHUB_SHA" --title "Downloader $tag" --generate-notes

@@ -1,4 +1,4 @@
-# Descarga
+# Downloader
 
 Descargador de video y audio minimalista para Windows, escrito en Rust sobre [yt-dlp](https://github.com/yt-dlp/yt-dlp).
 
@@ -9,6 +9,10 @@ Descargador de video y audio minimalista para Windows, escrito en Rust sobre [yt
 - Varias descargas a la vez, con progreso, velocidad, tiempo restante y cancelación.
 - Descarga 8 fragmentos en paralelo.
 - Ventana nativa con [wry](https://github.com/tauri-apps/wry) + [tao](https://github.com/tauri-apps/tao); ejecutable de menos de 1 MB.
+
+## Instalar
+
+Descarga `downloader-windows-x64.exe` desde [Releases](../../releases/latest) y ábrelo; no necesita instalador.
 
 ## Requisitos
 
@@ -30,9 +34,13 @@ La app busca estas herramientas junto al `.exe`, en `PATH` y en las carpetas de 
 cargo build --release
 ```
 
-El ejecutable queda en `target\release\descarga.exe`.
+El ejecutable queda en `target\release\downloader.exe`.
 
 > Si la ruta del proyecto es muy larga, el enlazador de Windows puede fallar con `LNK1104`. Usa una ruta corta o define `CARGO_TARGET_DIR`.
+
+## Publicar una versión
+
+Sube el número de `version` en `Cargo.toml` y lleva el cambio a `main`. GitHub Actions compila el ejecutable y crea el release.
 
 ## Estructura
 

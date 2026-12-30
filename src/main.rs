@@ -32,7 +32,13 @@ struct Jobs {
 }
 
 fn app_dir(base: Option<PathBuf>) -> PathBuf {
-    let d = base.unwrap_or_else(std::env::temp_dir).join("Descarga");
+    let base = base.unwrap_or_else(std::env::temp_dir);
+    let d = base.join("Downloader");
+    // La app se llamaba "Descarga": conserva la configuración existente.
+    let old = base.join("Descarga");
+    if !d.exists() && old.is_dir() {
+        let _ = std::fs::rename(&old, &d);
+    }
     let _ = std::fs::create_dir_all(&d);
     d
 }
@@ -277,7 +283,7 @@ fn main() -> wry::Result<()> {
     let proxy = event_loop.create_proxy();
 
     let window = WindowBuilder::new()
-        .with_title("Descarga")
+        .with_title("Downloader")
         .with_inner_size(LogicalSize::new(760.0, 720.0))
         .with_min_inner_size(LogicalSize::new(520.0, 560.0))
         .build(&event_loop)
@@ -346,7 +352,7 @@ fn main() -> wry::Result<()> {
                 #[cfg(windows)]
                 {
                     let _ = Command::new("cmd")
-                        .raw_arg("/c start \"Instalar yt-dlp\" cmd /k \"winget install -e --id yt-dlp.yt-dlp && echo. && echo Listo. Vuelve a Descarga y pulsa Reintentar.\"")
+                        .raw_arg("/c start \"Instalar yt-dlp\" cmd /k \"winget install -e --id yt-dlp.yt-dlp && echo. && echo Listo. Vuelve a Downloader y pulsa Reintentar.\"")
                         .spawn();
                 }
             }
